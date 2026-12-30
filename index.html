@@ -1,0 +1,2091 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>1/20 火鍋趴｜食材認領表</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts (Noto Sans TC 與 Inter) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        bgWarm: '#FFFBF7',
+                        primary: '#D94E28',
+                        primaryDark: '#B83D1B',
+                        primaryLight: '#FDEEE9',
+                        textDark: '#2D1E17',
+                        textMuted: '#7A675F',
+                    },
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 自訂細微動畫與捲軸美化 */
+        body {
+            background-color: #FFFBF7;
+            color: #2D1E17;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .toast-enter {
+            animation: slideUpFade 0.3s ease-out forwards;
+        }
+        @keyframes slideUpFade {
+            from { opacity: 0; transform: translate(-50%, 16px); }
+            to { opacity: 1; transform: translate(-50%, 0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex justify-center bg-[#F7F1EB] sm:py-6">
+
+    <!-- 手機直向主容器 (桌機居中 max-w-[480px]) -->
+    <main class="w-full max-w-[480px] min-h-screen sm:min-h-0 bg-bgWarm sm:rounded-3xl sm:shadow-xl overflow-hidden flex flex-col relative pb-10">
+        
+        <!-- 1. 頂部標題區 -->
+        <header class="bg-gradient-to-br from-[#E65C35] to-[#C8421E] text-white px-5 pt-6 pb-7 rounded-b-3xl shadow-md">
+            <div class="flex items-start justify-between gap-2 mb-3">
+                <h1 class="text-2xl font-bold tracking-tight flex items-center gap-2">
+                    <span id="secret-admin-trigger" class="select-none">🍲</span>
+                    <span>1/20 火鍋趴｜食材認領表</span>
+                </h1>
+            </div>
+
+            <!-- 活動資訊卡 (僅顯示已確認資訊) -->
+            <div class="bg-white/15 backdrop-blur-sm rounded-2xl p-3.5 mb-3.5 border border-white/15 space-y-1.5 text-sm">
+                <div class="flex items-center gap-2">
+                    <span class="shrink-0">📅</span>
+                    <span class="text-white/85">時間：</span>
+                    <span class="font-semibold text-white">1/20 (三) 10:30 ~ 14:30</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="shrink-0">📍</span>
+                    <span class="text-white/85">地點：</span>
+                    <span class="font-semibold text-white">學務處</span>
+                </div>
+            </div>
+
+            <!-- 進度統計區塊 -->
+            <div class="bg-black/15 rounded-2xl p-3.5 backdrop-blur-sm">
+                <div class="flex justify-between items-end mb-2">
+                    <span class="text-sm text-white/90 font-medium">目前認領進度</span>
+                    <div class="text-right">
+                        <span id="total-claimed" class="text-xl font-bold">0</span>
+                        <span class="text-sm text-white/80"> / <span id="total-quota">14</span> 份</span>
+                    </div>
+                </div>
+                <div class="w-full bg-white/25 rounded-full h-2.5 overflow-hidden">
+                    <div id="progress-bar" class="bg-amber-300 h-2.5 rounded-full transition-all duration-500 ease-out" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- 雲端同步狀態與立即更新按鈕 -->
+            <div class="mt-3 pt-2.5 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs text-white/85">
+                <span class="flex items-center gap-1.5 min-w-0">
+                    <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-300 animate-pulse shrink-0"></span>
+                    <span id="sync-status-text" class="truncate">正在連線雲端清單...</span>
+                </span>
+                <button 
+                    type="button" 
+                    id="btn-sync-now"
+                    class="ml-auto shrink-0 px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 active:scale-95 disabled:opacity-60 text-white font-medium transition-all flex items-center gap-1"
+                >
+                    <span id="sync-btn-icon" class="inline-block">🔄</span>
+                    <span>立即更新</span>
+                </button>
+            </div>
+        </header>
+
+        <div class="px-4 -mt-3 space-y-6 flex-1">
+            
+            <!-- 2. 認領表單區塊 -->
+            <section class="bg-white rounded-2xl shadow-sm border border-orange-100/80 p-5">
+                <h2 class="text-lg font-bold text-textDark mb-4 flex items-center gap-2">
+                    <span class="w-1.5 h-5 bg-primary rounded-full inline-block"></span>
+                    我要認領食材
+                </h2>
+
+                <form id="claim-form" class="space-y-4" novalidate>
+                    <!-- 名字輸入 -->
+                    <div>
+                        <label for="claimer-name" class="block text-sm font-medium text-textDark mb-1.5">
+                            認領人姓名 <span class="text-primary">*</span>
+                        </label>
+                        <input 
+                            type="text" 
+                            id="claimer-name" 
+                            placeholder="例如：王小明" 
+                            maxlength="20"
+                            required
+                            class="w-full px-4 py-3 rounded-xl border border-stone-200 bg-stone-50/50 text-textDark placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary focus:bg-white transition-all text-base"
+                        >
+                    </div>
+
+                    <!-- 分類選擇 (Pills 樣式) -->
+                    <div>
+                        <label class="block text-sm font-medium text-textDark mb-2">
+                            選擇分類 <span class="text-primary">*</span>
+                        </label>
+                        <div id="category-pills" class="flex flex-wrap gap-2">
+                            <!-- 由 JS 動態渲染 -->
+                        </div>
+                    </div>
+
+                    <!-- 食材選擇 (依分類連動的下拉式選單) -->
+                    <div>
+                        <label for="item-select" class="block text-sm font-medium text-textDark mb-1.5">
+                            預計攜帶食材 <span class="text-primary">*</span>
+                        </label>
+                        <div class="relative">
+                            <select 
+                                id="item-select" 
+                                required
+                                class="w-full appearance-none px-4 py-3 pr-10 rounded-xl border border-stone-200 bg-stone-50/50 text-textDark focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary focus:bg-white transition-all text-base cursor-pointer"
+                            >
+                                <!-- 由 JS 依所選分類動態渲染 -->
+                            </select>
+                            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3.5 text-textMuted">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                                </svg>
+                            </div>
+                        </div>
+
+                        <!-- 選擇「其他（自行填寫）」時展開的輸入框 -->
+                        <div id="custom-item-wrapper" class="hidden mt-2.5">
+                            <input 
+                                type="text" 
+                                id="item-name" 
+                                placeholder="請自行輸入食材名稱" 
+                                maxlength="30"
+                                class="w-full px-4 py-3 rounded-xl border border-orange-200 bg-orange-50/30 text-textDark placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary focus:bg-white transition-all text-base"
+                            >
+                        </div>
+
+                        <!-- 即時防重複提示訊息區 -->
+                        <div id="duplicate-warning" class="hidden mt-2.5 p-3.5 rounded-xl text-sm font-medium">
+                            <!-- 由 JS 動態填入內容 -->
+                        </div>
+                    </div>
+
+                    <!-- 預計份數 (下拉式選單) 與 備註 (選填) -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                            <label for="item-quantity" class="block text-sm font-medium text-textDark mb-1.5">
+                                預計份數 <span class="text-primary">*</span>
+                            </label>
+                            <div class="relative">
+                                <select 
+                                    id="item-quantity" 
+                                    required
+                                    class="w-full appearance-none px-4 py-3 pr-10 rounded-xl border border-stone-200 bg-stone-50/50 text-textDark focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary focus:bg-white transition-all text-base cursor-pointer"
+                                >
+                                    <option value="1 份">1 份（約 1 盒／包／瓶）</option>
+                                    <option value="2 份">2 份（約 2 盒／包／瓶）</option>
+                                    <option value="3 份">3 份（約 3 盒／包／瓶）</option>
+                                    <option value="4 份">4 份</option>
+                                    <option value="5 份以上">5 份以上</option>
+                                </select>
+                                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3.5 text-textMuted">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                                    </svg>
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="item-note" class="block text-sm font-medium text-textDark mb-1.5">
+                                備註 <span class="text-xs font-normal text-textMuted">（選填）</span>
+                            </label>
+                            <input 
+                                type="text" 
+                                id="item-note" 
+                                placeholder="例如：洗好切好、無糖" 
+                                maxlength="40"
+                                class="w-full px-4 py-3 rounded-xl border border-stone-200 bg-stone-50/50 text-textDark placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary focus:bg-white transition-all text-base"
+                            >
+                        </div>
+                    </div>
+
+                    <!-- 送出按鈕 -->
+                    <button 
+                        type="submit" 
+                        id="submit-btn"
+                        class="w-full py-3.5 px-4 bg-primary hover:bg-primaryDark active:scale-[0.98] disabled:bg-stone-300 disabled:text-stone-500 disabled:active:scale-100 text-white font-bold rounded-xl shadow-md shadow-primary/25 transition-all text-base flex items-center justify-center gap-2"
+                    >
+                        <span>確認認領</span>
+                    </button>
+                </form>
+            </section>
+
+            <!-- 3. 即時認領清單區塊 -->
+            <section class="space-y-3.5">
+                <div class="flex items-center justify-between px-1">
+                    <h2 class="text-lg font-bold text-textDark flex items-center gap-2">
+                        <span class="w-1.5 h-5 bg-primary rounded-full inline-block"></span>
+                        目前已認領清單
+                    </h2>
+                    <span class="text-xs text-textMuted">依分類顯示</span>
+                </div>
+
+                <!-- 分類卡片容器 -->
+                <div id="claimed-list-container" class="space-y-3.5">
+                    <!-- 由 JS 動態渲染 -->
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- 自訂確認視窗 Modal (取代原生 confirm，z-[60] 確保可疊在後台上方) -->
+    <div id="confirm-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/50 backdrop-blur-[2px] p-4">
+        <div class="bg-white w-full max-w-[340px] rounded-2xl p-5 shadow-2xl transform transition-all">
+            <h3 id="modal-title" class="text-lg font-bold text-textDark mb-2">確認取消認領？</h3>
+            <p id="modal-message" class="text-sm text-textMuted mb-4 leading-relaxed">確定要取消這項食材嗎？取消後會釋出名額給其他人。</p>
+            <!-- 防誤刪姓名驗證區塊（取消單筆認領時顯示） -->
+            <div id="modal-verify-wrapper" class="hidden mb-4">
+                <input
+                    type="text"
+                    id="modal-verify-input"
+                    placeholder="請輸入原認領人姓名"
+                    maxlength="20"
+                    autocomplete="off"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 bg-stone-50/70 text-textDark placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-red-300 focus:border-red-400 focus:bg-white transition-all text-sm"
+                >
+                <p id="modal-verify-error" class="hidden text-xs text-red-600 mt-1.5 font-medium"></p>
+            </div>
+            <div class="flex gap-2.5">
+                <button 
+                    type="button" 
+                    id="modal-cancel-btn"
+                    class="flex-1 py-2.5 px-4 rounded-xl bg-stone-100 hover:bg-stone-200 text-textDark font-medium text-sm transition-colors"
+                >
+                    再想想
+                </button>
+                <button 
+                    type="button" 
+                    id="modal-confirm-btn"
+                    class="flex-1 py-2.5 px-4 rounded-xl bg-red-500 hover:bg-red-600 text-white font-medium text-sm transition-colors"
+                >
+                    確定取消
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主辦人後台 Modal -->
+    <div id="admin-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/55 backdrop-blur-[2px] sm:p-4">
+        <div class="bg-white w-full sm:max-w-[440px] max-h-[90vh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+            <!-- 後台標題列 -->
+            <div class="px-5 py-4 bg-gradient-to-r from-[#2D1E17] to-[#4A3228] text-white flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <span class="text-lg">⚙️</span>
+                    <div>
+                        <h3 class="text-base font-bold leading-tight">主辦人後台</h3>
+                        <p class="text-[11px] text-white/75">管理各分類份數上限與菜單品項</p>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    id="admin-close-btn"
+                    class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors"
+                    aria-label="關閉後台"
+                >
+                    ✕
+                </button>
+            </div>
+
+            <!-- 步驟 1：密碼驗證畫面 -->
+            <div id="admin-lock-view" class="p-5 space-y-4">
+                <div class="bg-amber-50 border border-amber-200/80 rounded-2xl p-3.5 text-xs text-amber-900 leading-relaxed">
+                    🔐 為防止朋友誤改名額，進入後台需輸入主辦人密碼。<br>
+                    <span class="text-amber-700">（預設密碼為 <strong class="font-bold">0120</strong>，登入後可自行修改）</span>
+                </div>
+                <form id="admin-pin-form" class="space-y-3" novalidate>
+                    <div>
+                        <label for="admin-pin-input" class="block text-sm font-medium text-textDark mb-1.5">
+                            請輸入主辦人密碼
+                        </label>
+                        <input
+                            type="password"
+                            id="admin-pin-input"
+                            inputmode="numeric"
+                            placeholder="輸入密碼（預設 0120）"
+                            maxlength="12"
+                            class="w-full px-4 py-3 rounded-xl border border-stone-200 bg-stone-50/50 text-textDark focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary focus:bg-white transition-all text-base tracking-widest"
+                        >
+                        <p id="admin-pin-error" class="hidden text-xs text-red-600 mt-1.5 font-medium">密碼錯誤，請再試一次</p>
+                    </div>
+                    <button
+                        type="submit"
+                        id="admin-pin-submit-btn"
+                        class="w-full py-3 px-4 rounded-xl bg-primary hover:bg-primaryDark disabled:bg-stone-300 text-white font-bold text-sm transition-colors shadow-sm"
+                    >
+                        解鎖進入後台
+                    </button>
+                </form>
+            </div>
+
+            <!-- 步驟 2：後台設定面板 -->
+            <div id="admin-panel-view" class="hidden flex-1 overflow-y-auto p-5 space-y-5">
+                <!-- 後台功能分頁切換 -->
+                <div class="grid grid-cols-2 gap-1.5 p-1 bg-stone-100 rounded-xl">
+                    <button
+                        type="button"
+                        id="admin-tab-btn-quotas"
+                        data-admin-tab="quotas"
+                        class="admin-tab-btn py-2 px-3 rounded-lg text-xs font-bold transition-all bg-white text-primary shadow-sm"
+                    >
+                        📊 份數配額
+                    </button>
+                    <button
+                        type="button"
+                        id="admin-tab-btn-menu"
+                        data-admin-tab="menu"
+                        class="admin-tab-btn py-2 px-3 rounded-lg text-xs font-bold transition-all text-textMuted hover:text-textDark"
+                    >
+                        🍽️ 菜單品項
+                    </button>
+                </div>
+
+                <!-- 分頁 1：份數配額與安全設定 -->
+                <div id="admin-tab-quotas" class="space-y-5">
+                    <!-- 區塊 A：依人數自動配額 -->
+                    <div class="bg-orange-50/70 border border-orange-200/70 rounded-2xl p-4 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h4 class="text-sm font-bold text-textDark flex items-center gap-1.5">
+                                <span>✨</span>
+                                <span>依人數自動調整份數</span>
+                            </h4>
+                            <span class="text-[11px] text-primary font-medium bg-white px-2 py-0.5 rounded-full border border-orange-200">
+                                火鍋黃金比例
+                            </span>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <div class="relative flex-1">
+                                <input
+                                    type="number"
+                                    id="admin-headcount-input"
+                                    min="1"
+                                    max="100"
+                                    value="14"
+                                    class="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-orange-200 bg-white text-textDark font-bold text-base focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                                >
+                                <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-textMuted font-medium">人</span>
+                            </div>
+                            <button
+                                type="button"
+                                id="btn-auto-allocate"
+                                class="shrink-0 px-4 py-2.5 rounded-xl bg-primary hover:bg-primaryDark active:scale-95 text-white font-bold text-sm transition-all shadow-sm"
+                            >
+                                自動配額
+                            </button>
+                        </div>
+
+                        <!-- 常用人數快捷按鈕 -->
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="text-xs text-textMuted mr-1">快選：</span>
+                            <button type="button" data-quick-headcount="10" class="quick-headcount-btn px-2.5 py-1 rounded-lg bg-white hover:bg-orange-100 text-xs font-medium text-textDark border border-orange-200/80 transition-colors">10 人</button>
+                            <button type="button" data-quick-headcount="12" class="quick-headcount-btn px-2.5 py-1 rounded-lg bg-white hover:bg-orange-100 text-xs font-medium text-textDark border border-orange-200/80 transition-colors">12 人</button>
+                            <button type="button" data-quick-headcount="15" class="quick-headcount-btn px-2.5 py-1 rounded-lg bg-white hover:bg-orange-100 text-xs font-medium text-textDark border border-orange-200/80 transition-colors">15 人</button>
+                            <button type="button" data-quick-headcount="20" class="quick-headcount-btn px-2.5 py-1 rounded-lg bg-white hover:bg-orange-100 text-xs font-medium text-textDark border border-orange-200/80 transition-colors">20 人</button>
+                        </div>
+                    </div>
+
+                    <!-- 區塊 B：各分類名額手動微調 -->
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <h4 class="text-sm font-bold text-textDark">各分類名額微調</h4>
+                            <span class="text-xs text-textMuted">
+                                總份數：<strong id="admin-draft-total" class="text-primary text-sm">14</strong> 份
+                            </span>
+                        </div>
+                        <div id="admin-quota-list" class="divide-y divide-stone-100 border border-stone-200 rounded-2xl overflow-hidden bg-white">
+                            <!-- 由 JS 動態渲染 -->
+                        </div>
+                        <p class="text-[11px] text-textMuted">
+                            ※ 為了避免資料遺失，單一分類名額不可調降到低於「目前已認領數」。
+                        </p>
+                    </div>
+
+                    <!-- 區塊 C：修改後台密碼 -->
+                    <div class="pt-3 border-t border-stone-100 space-y-2">
+                        <h4 class="text-xs font-bold text-textMuted">安全設定：修改後台密碼</h4>
+                        <div class="flex gap-2">
+                            <input
+                                type="text"
+                                id="admin-new-pin-input"
+                                placeholder="輸入新密碼（至少 4 碼）"
+                                maxlength="12"
+                                class="flex-1 px-3 py-2 rounded-xl border border-stone-200 bg-stone-50/50 text-sm text-textDark focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary focus:bg-white"
+                            >
+                            <button
+                                type="button"
+                                id="btn-update-pin"
+                                class="shrink-0 px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 disabled:opacity-50 text-textDark text-xs font-semibold transition-colors"
+                            >
+                                更新密碼
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 區塊 D：危險操作（清空所有雲端認領清單） -->
+                    <div class="pt-3 border-t border-stone-100 flex items-center justify-between gap-3">
+                        <div>
+                            <h4 class="text-xs font-bold text-red-600">資料管理</h4>
+                            <p class="text-[11px] text-textMuted mt-0.5">清空試算表中所有已認領的食材紀錄</p>
+                        </div>
+                        <button
+                            type="button"
+                            id="btn-admin-clear-all"
+                            class="shrink-0 px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 text-xs font-semibold transition-colors"
+                        >
+                            清空清單
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 分頁 2：各分類菜單品項管理 -->
+                <div id="admin-tab-menu" class="hidden space-y-4">
+                    <div class="space-y-2">
+                        <label class="block text-xs font-bold text-textMuted">選擇要管理的分類</label>
+                        <div id="admin-menu-cat-pills" class="flex flex-wrap gap-1.5">
+                            <!-- 由 JS 動態渲染 -->
+                        </div>
+                    </div>
+
+                    <!-- 新增食材表單 -->
+                    <div class="bg-orange-50/70 border border-orange-200/70 rounded-2xl p-3.5 space-y-2">
+                        <label for="admin-new-preset-input" class="block text-xs font-bold text-textDark">
+                            新增下拉選單品項
+                        </label>
+                        <div class="flex gap-2">
+                            <input
+                                type="text"
+                                id="admin-new-preset-input"
+                                placeholder="輸入新食材名稱，例如：伊比利豬"
+                                maxlength="30"
+                                class="flex-1 px-3 py-2 rounded-xl border border-orange-200 bg-white text-sm text-textDark placeholder-stone-400 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                            >
+                            <button
+                                type="button"
+                                id="btn-add-preset"
+                                class="shrink-0 px-4 py-2 rounded-xl bg-primary hover:bg-primaryDark active:scale-95 text-white font-bold text-sm transition-all shadow-sm"
+                            >
+                                新增
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 目前該分類的菜單品項清單 -->
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <h4 class="text-sm font-bold text-textDark">
+                                目前選項（<span id="admin-preset-count" class="text-primary">0</span> 項）
+                            </h4>
+                            <button
+                                type="button"
+                                id="btn-reset-cat-presets"
+                                class="text-xs font-medium text-textMuted hover:text-primary transition-colors"
+                            >
+                                恢復此分類預設
+                            </button>
+                        </div>
+                        <div id="admin-preset-list" class="flex flex-wrap gap-2 p-3 border border-stone-200 rounded-2xl bg-stone-50/50 min-h-[84px] content-start">
+                            <!-- 由 JS 動態渲染 -->
+                        </div>
+                        <p class="text-[11px] text-textMuted">
+                            ※ 刪除選項不會影響已經認領的紀錄；修改完請記得按右下角「儲存套用」。
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 後台底部操作列 (登入後顯示) -->
+            <div id="admin-panel-footer" class="hidden px-5 py-3.5 bg-stone-50 border-t border-stone-200 flex items-center justify-between gap-2 shrink-0">
+                <button
+                    type="button"
+                    id="btn-reset-default-quotas"
+                    class="px-3 py-2.5 rounded-xl text-xs font-medium text-textMuted hover:text-textDark hover:bg-stone-200/70 transition-colors"
+                >
+                    恢復預設名額
+                </button>
+                <div class="flex items-center gap-2 ml-auto">
+                    <button
+                        type="button"
+                        id="admin-cancel-btn"
+                        class="px-4 py-2.5 rounded-xl bg-stone-200/80 hover:bg-stone-200 text-textDark font-medium text-sm transition-colors"
+                    >
+                        取消
+                    </button>
+                    <button
+                        type="button"
+                        id="btn-save-quotas"
+                        class="px-5 py-2.5 rounded-xl bg-primary hover:bg-primaryDark text-white font-bold text-sm shadow-sm transition-colors"
+                    >
+                        儲存套用
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 自訂 Toast 提示 -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[70] hidden bg-textDark text-white px-5 py-3 rounded-full shadow-lg text-sm font-medium whitespace-nowrap items-center gap-2">
+        <span id="toast-icon">✅</span>
+        <span id="toast-text">已成功認領！</span>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 設定與初始資料（Google 試算表雲端同步）
+        // ==========================================
+        const API_URL = 'https://script.google.com/macros/s/AKfycbwQaWrQmANExWEa0mX4UYEn1GViYn-kI7x1aKm7nLqbj2ijHBB3uOEf4HfHWq8XN3H0/exec';
+        const AUTO_SYNC_INTERVAL_MS = 30000; // 每 30 秒自動同步一次
+
+        // 預設名額與自動配額權重（總和 1.00，14 人時剛好對應預設值）
+        const DEFAULT_QUOTAS = {
+            meat: 4,
+            seafood: 2,
+            veggie: 3,
+            dumpling: 2,
+            staple: 1,
+            drink: 2
+        };
+
+        const CATEGORY_WEIGHTS = {
+            meat: 0.28,
+            veggie: 0.22,
+            seafood: 0.14,
+            dumpling: 0.14,
+            drink: 0.14,
+            staple: 0.08
+        };
+
+        const CATEGORIES = [
+            {
+                id: 'meat',
+                name: '肉片',
+                icon: '🥩',
+                max: 4,
+                placeholder: '例如：伊比利豬、櫻桃鴨胸',
+                presets: [
+                    '梅花豬肉片',
+                    '五花豬肉片',
+                    '松阪豬肉片',
+                    '雪花牛肉片',
+                    '牛五花肉片',
+                    '板腱牛肉片',
+                    '霜降牛肉片',
+                    '去骨雞腿肉',
+                    '羊肉片'
+                ]
+            },
+            {
+                id: 'seafood',
+                name: '海鮮',
+                icon: '🦐',
+                max: 2,
+                placeholder: '例如：透抽、生食級干貝',
+                presets: [
+                    '白蝦',
+                    '草蝦',
+                    '蛤蜊',
+                    '鯛魚片',
+                    '鮭魚片',
+                    '花枝／透抽',
+                    '干貝',
+                    '鮮蚵'
+                ]
+            },
+            {
+                id: 'veggie',
+                name: '蔬菜菇類',
+                icon: '🥬',
+                max: 3,
+                placeholder: '例如：娃娃菜、木耳、南瓜',
+                presets: [
+                    '高麗菜',
+                    '大白菜',
+                    '茼蒿',
+                    '水蓮',
+                    '大陸妹',
+                    '青江菜',
+                    '玉米筍',
+                    '金針菇',
+                    '杏鮑菇',
+                    '香菇',
+                    '鴻喜菇',
+                    '白蘿蔔',
+                    '牛番茄',
+                    '芋頭'
+                ]
+            },
+            {
+                id: 'dumpling',
+                name: '火鍋料',
+                icon: '🍢',
+                max: 2,
+                placeholder: '例如：爆漿起司丸、魚包蛋',
+                presets: [
+                    '蛋餃',
+                    '魚餃',
+                    '燕餃',
+                    '貢丸',
+                    '凍豆腐',
+                    '嫩豆腐',
+                    '豆皮／鈴鈴捲',
+                    '米血糕',
+                    '甜不辣',
+                    '鑫鑫腸',
+                    '蟹肉棒',
+                    '麻吉燒',
+                    '鴨血'
+                ]
+            },
+            {
+                id: 'staple',
+                name: '主食',
+                icon: '🍜',
+                max: 1,
+                placeholder: '例如：關廟麵、泡麵',
+                presets: [
+                    '王子麵',
+                    '讚岐烏龍麵',
+                    '冬粉',
+                    '寬粉',
+                    '蒸煮麵',
+                    '白飯'
+                ]
+            },
+            {
+                id: 'drink',
+                name: '飲料甜點',
+                icon: '🥤',
+                max: 2,
+                placeholder: '例如：手搖飲、蛋糕',
+                presets: [
+                    '無糖綠茶',
+                    '無糖烏龍茶',
+                    '烏梅汁',
+                    '麥茶',
+                    '可樂／雪碧',
+                    '氣泡水',
+                    '蘋果西打',
+                    '布丁／奶酪',
+                    '水果拼盤',
+                    '冰淇淋'
+                ]
+            }
+        ];
+
+        // 保留初始預設菜單清單，供後台「恢復此分類預設」使用
+        const DEFAULT_PRESETS = CATEGORIES.reduce((acc, cat) => {
+            acc[cat.id] = [...cat.presets];
+            return acc;
+        }, {});
+
+        // 應用程式狀態
+        let claims = [];
+        let selectedCategoryId = 'meat';
+        let modalConfirmCallback = null;
+        let modalVerifyConfig = null;
+        let modalBusy = false;
+        let toastTimer = null;
+
+        // 雲端同步狀態
+        let isInitialLoading = true;
+        let isSyncing = false;
+        let isSubmitting = false;
+        let lastSyncTime = null;
+        let syncError = false;
+        let autoSyncTimer = null;
+
+        // 後台設定狀態（密碼由雲端伺服器驗證，驗證成功後暫存於記憶體供本次操作使用）
+        let verifiedAdminPin = '';
+        let adminUnlocked = false;
+        let adminActiveTab = 'quotas';
+        let adminMenuCatId = 'meat';
+        let draftQuotas = {};
+        let draftPresets = {};
+
+        // 隱藏後台入口連點計數
+        let secretTapCount = 0;
+        let secretTapTimer = null;
+
+        // DOM 元素參照
+        const elTotalClaimed = document.getElementById('total-claimed');
+        const elTotalQuota = document.getElementById('total-quota');
+        const elProgressBar = document.getElementById('progress-bar');
+        const elSyncDot = document.getElementById('sync-dot');
+        const elSyncStatusText = document.getElementById('sync-status-text');
+        const elBtnSyncNow = document.getElementById('btn-sync-now');
+        const elSyncBtnIcon = document.getElementById('sync-btn-icon');
+        const elCategoryPills = document.getElementById('category-pills');
+        const elClaimForm = document.getElementById('claim-form');
+        const elClaimerName = document.getElementById('claimer-name');
+        const elItemSelect = document.getElementById('item-select');
+        const elCustomItemWrapper = document.getElementById('custom-item-wrapper');
+        const elItemName = document.getElementById('item-name');
+        const elItemQuantity = document.getElementById('item-quantity');
+        const elItemNote = document.getElementById('item-note');
+        const elDuplicateWarning = document.getElementById('duplicate-warning');
+        const elSubmitBtn = document.getElementById('submit-btn');
+        const elClaimedListContainer = document.getElementById('claimed-list-container');
+        
+        // Modal DOM
+        const elModal = document.getElementById('confirm-modal');
+        const elModalTitle = document.getElementById('modal-title');
+        const elModalMessage = document.getElementById('modal-message');
+        const elModalVerifyWrapper = document.getElementById('modal-verify-wrapper');
+        const elModalVerifyInput = document.getElementById('modal-verify-input');
+        const elModalVerifyError = document.getElementById('modal-verify-error');
+        const elModalCancelBtn = document.getElementById('modal-cancel-btn');
+        const elModalConfirmBtn = document.getElementById('modal-confirm-btn');
+
+        // Toast DOM
+        const elToast = document.getElementById('toast');
+        const elToastIcon = document.getElementById('toast-icon');
+        const elToastText = document.getElementById('toast-text');
+
+        // Admin Modal DOM
+        const elAdminModal = document.getElementById('admin-modal');
+        const elAdminLockView = document.getElementById('admin-lock-view');
+        const elAdminPanelView = document.getElementById('admin-panel-view');
+        const elAdminPanelFooter = document.getElementById('admin-panel-footer');
+        const elAdminPinForm = document.getElementById('admin-pin-form');
+        const elAdminPinInput = document.getElementById('admin-pin-input');
+        const elAdminPinError = document.getElementById('admin-pin-error');
+        const elAdminPinSubmitBtn = document.getElementById('admin-pin-submit-btn');
+        const elAdminTabQuotas = document.getElementById('admin-tab-quotas');
+        const elAdminTabMenu = document.getElementById('admin-tab-menu');
+        const elAdminTabBtnQuotas = document.getElementById('admin-tab-btn-quotas');
+        const elAdminTabBtnMenu = document.getElementById('admin-tab-btn-menu');
+        const elAdminHeadcountInput = document.getElementById('admin-headcount-input');
+        const elAdminQuotaList = document.getElementById('admin-quota-list');
+        const elAdminDraftTotal = document.getElementById('admin-draft-total');
+        const elAdminNewPinInput = document.getElementById('admin-new-pin-input');
+        const elBtnUpdatePin = document.getElementById('btn-update-pin');
+        const elAdminMenuCatPills = document.getElementById('admin-menu-cat-pills');
+        const elAdminNewPresetInput = document.getElementById('admin-new-preset-input');
+        const elAdminPresetList = document.getElementById('admin-preset-list');
+        const elAdminPresetCount = document.getElementById('admin-preset-count');
+        const elBtnResetDefaultQuotas = document.getElementById('btn-reset-default-quotas');
+        const elBtnSaveQuotas = document.getElementById('btn-save-quotas');
+
+        // ==========================================
+        // 2. 雲端 API 溝通函式 (Google Apps Script)
+        // ==========================================
+        async function apiGet() {
+            const res = await fetch(`${API_URL}?t=${Date.now()}`, {
+                method: 'GET',
+                cache: 'no-store'
+            });
+            if (!res.ok) {
+                throw new Error(`HTTP ${res.status}`);
+            }
+            return await res.json();
+        }
+
+        /**
+         * 使用 text/plain 傳送 JSON，避免瀏覽器對 Apps Script 發出 CORS preflight 失敗
+         */
+        async function apiPost(payload) {
+            const res = await fetch(API_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'text/plain;charset=utf-8'
+                },
+                body: JSON.stringify(payload)
+            });
+            if (!res.ok) {
+                throw new Error(`HTTP ${res.status}`);
+            }
+            return await res.json();
+        }
+
+        function formatTime(date) {
+            const hh = String(date.getHours()).padStart(2, '0');
+            const mm = String(date.getMinutes()).padStart(2, '0');
+            const ss = String(date.getSeconds()).padStart(2, '0');
+            return `${hh}:${mm}:${ss}`;
+        }
+
+        function updateSyncStatusUI() {
+            elBtnSyncNow.disabled = isSyncing;
+            elSyncBtnIcon.classList.toggle('animate-spin', isSyncing);
+
+            if (isSyncing) {
+                elSyncDot.className = 'w-2 h-2 rounded-full bg-amber-300 animate-pulse shrink-0';
+                elSyncStatusText.textContent = isInitialLoading ? '正在讀取雲端清單...' : '正在同步最新資料...';
+                return;
+            }
+
+            if (syncError) {
+                elSyncDot.className = 'w-2 h-2 rounded-full bg-red-300 shrink-0';
+                elSyncStatusText.textContent = '連線暫時異常，請點右側重新整理';
+                return;
+            }
+
+            if (lastSyncTime) {
+                elSyncDot.className = 'w-2 h-2 rounded-full bg-emerald-300 shrink-0';
+                elSyncStatusText.textContent = `雲端已同步・${formatTime(lastSyncTime)}（每 30 秒更新）`;
+            }
+        }
+
+        /**
+         * 將雲端回傳的 claims 與 settings 套用到前端狀態
+         */
+        function applyCloudState(data) {
+            if (!data) return;
+
+            if (Array.isArray(data.claims)) {
+                claims = data.claims;
+            }
+
+            if (data.settings) {
+                const { quotas, presets } = data.settings;
+                if (quotas && typeof quotas === 'object') {
+                    CATEGORIES.forEach(cat => {
+                        const savedMax = Number(quotas[cat.id]);
+                        if (Number.isInteger(savedMax) && savedMax >= 0) {
+                            cat.max = Math.max(savedMax, getCategoryCount(cat.id));
+                        }
+                    });
+                }
+                if (presets && typeof presets === 'object') {
+                    CATEGORIES.forEach(cat => {
+                        if (Array.isArray(presets[cat.id])) {
+                            cat.presets = presets[cat.id]
+                                .map(item => String(item || '').trim())
+                                .filter(Boolean);
+                        }
+                    });
+                }
+            }
+
+            lastSyncTime = new Date();
+            syncError = false;
+            isInitialLoading = false;
+        }
+
+        async function syncFromCloud({ silent = false, showSuccessToast = false } = {}) {
+            if (isSyncing || isSubmitting) return;
+            isSyncing = true;
+            updateSyncStatusUI();
+
+            try {
+                const res = await apiGet();
+                if (!res || !res.ok || !res.data) {
+                    throw new Error((res && res.message) || '回傳資料格式異常');
+                }
+                const wasFirstLoad = isInitialLoading;
+                applyCloudState(res.data);
+                if (wasFirstLoad) {
+                    selectedCategoryId = getFirstAvailableCategoryId();
+                }
+                renderAll(!wasFirstLoad);
+                if (showSuccessToast) {
+                    showToast('已更新最新雲端清單！', '🔄');
+                }
+            } catch (err) {
+                console.error('雲端同步失敗:', err);
+                syncError = true;
+                isInitialLoading = false;
+                renderAll(true);
+                if (!silent) {
+                    showToast('雲端同步失敗，請檢查網路後重試', '⚠️');
+                }
+            } finally {
+                isSyncing = false;
+                updateSyncStatusUI();
+            }
+        }
+
+        // ==========================================
+        // 3. 工具函式：防重複比對與狀態計算
+        // ==========================================
+        function normalizeText(str) {
+            return String(str || '').trim().replace(/\s+/g, '').toLowerCase();
+        }
+
+        /**
+         * 檢查兩個字串是否有 2 個字以上的重疊，或互為包含字串
+         */
+        function isSimilarText(a, b) {
+            if (!a || !b) return false;
+            if (a.includes(b) || b.includes(a)) return true;
+
+            const setA = new Set(a.split(''));
+            const setB = new Set(b.split(''));
+            let overlapCount = 0;
+            for (const ch of setA) {
+                if (setB.has(ch)) overlapCount++;
+            }
+            return overlapCount >= 2;
+        }
+
+        /**
+         * 檢查輸入的食材是否與現有清單重複或相似
+         * 回傳 { status: 'ok' | 'exact' | 'similar', matches: claimObj[] }
+         */
+        function checkDuplicate(inputVal) {
+            const normInput = normalizeText(inputVal);
+            if (!normInput) return { status: 'ok', matches: [] };
+
+            for (const item of claims) {
+                if (normalizeText(item.itemName) === normInput) {
+                    return { status: 'exact', matches: [item] };
+                }
+            }
+
+            if (normInput.length >= 2) {
+                const similarList = claims.filter(item => isSimilarText(normInput, normalizeText(item.itemName)));
+                if (similarList.length > 0) {
+                    return { status: 'similar', matches: similarList };
+                }
+            }
+
+            return { status: 'ok', matches: [] };
+        }
+
+        function getCategoryCount(catId) {
+            return claims.filter(item => item.categoryId === catId).length;
+        }
+
+        function getCategoryById(catId) {
+            return CATEGORIES.find(cat => cat.id === catId);
+        }
+
+        function isCategoryFull(catId) {
+            const cat = getCategoryById(catId);
+            if (!cat) return true;
+            return getCategoryCount(catId) >= cat.max;
+        }
+
+        function getFirstAvailableCategoryId() {
+            const available = CATEGORIES.find(cat => !isCategoryFull(cat.id));
+            return available ? available.id : CATEGORIES[0].id;
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // ==========================================
+        // 4. UI 互動：Toast 提示與確認視窗
+        // ==========================================
+        function showToast(message, icon = '✅') {
+            elToastIcon.textContent = icon;
+            elToastText.textContent = message;
+            elToast.classList.remove('hidden', 'toast-enter');
+            elToast.classList.add('flex');
+            void elToast.offsetWidth;
+            elToast.classList.add('toast-enter');
+
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                elToast.classList.add('hidden');
+                elToast.classList.remove('flex', 'toast-enter');
+            }, 2800);
+        }
+
+        function openConfirmModal({ title, message, confirmText = '確定', confirmBtnClass = 'bg-red-500 hover:bg-red-600', verify = null, onConfirm }) {
+            elModalTitle.textContent = title;
+            elModalMessage.textContent = message;
+            elModalConfirmBtn.textContent = confirmText;
+            elModalConfirmBtn.dataset.defaultText = confirmText;
+            elModalConfirmBtn.className = `flex-1 py-2.5 px-4 rounded-xl text-white font-medium text-sm transition-colors disabled:opacity-60 ${confirmBtnClass}`;
+            elModalConfirmBtn.disabled = false;
+            elModalCancelBtn.disabled = false;
+            modalBusy = false;
+            modalConfirmCallback = onConfirm;
+            modalVerifyConfig = verify;
+
+            elModalVerifyInput.value = '';
+            elModalVerifyError.textContent = '';
+            elModalVerifyError.classList.add('hidden');
+            if (verify) {
+                elModalVerifyInput.placeholder = verify.placeholder || '請輸入原認領人姓名';
+                elModalVerifyWrapper.classList.remove('hidden');
+            } else {
+                elModalVerifyWrapper.classList.add('hidden');
+            }
+
+            elModal.classList.remove('hidden');
+            elModal.classList.add('flex');
+
+            if (verify) {
+                setTimeout(() => elModalVerifyInput.focus(), 50);
+            }
+        }
+
+        function closeConfirmModal() {
+            if (modalBusy) return;
+            elModal.classList.add('hidden');
+            elModal.classList.remove('flex');
+            modalConfirmCallback = null;
+            modalVerifyConfig = null;
+        }
+
+        function setModalLoading(loading, loadingText = '處理中...') {
+            modalBusy = loading;
+            elModalConfirmBtn.disabled = loading;
+            elModalCancelBtn.disabled = loading;
+            elModalVerifyInput.disabled = loading;
+            elModalConfirmBtn.textContent = loading ? loadingText : (elModalConfirmBtn.dataset.defaultText || '確定');
+        }
+
+        // ==========================================
+        // 5. 畫面渲染邏輯
+        // ==========================================
+        function renderHeaderStats() {
+            const totalQuota = CATEGORIES.reduce((sum, cat) => sum + cat.max, 0);
+            const totalClaimed = claims.length;
+            const percent = totalQuota > 0 ? Math.min(100, Math.round((totalClaimed / totalQuota) * 100)) : 0;
+
+            elTotalClaimed.textContent = totalClaimed;
+            elTotalQuota.textContent = totalQuota;
+            elProgressBar.style.width = `${percent}%`;
+        }
+
+        function renderCategoryPills() {
+            if (isCategoryFull(selectedCategoryId)) {
+                const nextAvailable = CATEGORIES.find(cat => !isCategoryFull(cat.id));
+                if (nextAvailable) {
+                    selectedCategoryId = nextAvailable.id;
+                }
+            }
+
+            elCategoryPills.innerHTML = CATEGORIES.map(cat => {
+                const count = getCategoryCount(cat.id);
+                const full = count >= cat.max;
+                const isSelected = cat.id === selectedCategoryId && !full;
+
+                let pillClasses = 'category-pill px-3 py-2 rounded-xl text-sm font-medium border transition-all flex items-center gap-1.5 ';
+                if (full) {
+                    pillClasses += 'bg-stone-100 text-stone-400 border-stone-200 cursor-not-allowed opacity-75';
+                } else if (isSelected) {
+                    pillClasses += 'bg-primary text-white border-primary shadow-sm shadow-primary/25';
+                } else {
+                    pillClasses += 'bg-white text-textDark border-stone-200 hover:border-primary/50 hover:bg-primaryLight/40 cursor-pointer';
+                }
+
+                const badgeClasses = full
+                    ? 'text-[11px] px-1.5 py-0.5 rounded-full bg-stone-200/80 text-stone-500'
+                    : isSelected
+                        ? 'text-[11px] px-1.5 py-0.5 rounded-full bg-white/20 text-white'
+                        : 'text-[11px] px-1.5 py-0.5 rounded-full bg-stone-100 text-textMuted';
+
+                return `
+                    <button
+                        type="button"
+                        data-cat-id="${cat.id}"
+                        ${full || isInitialLoading ? 'disabled' : ''}
+                        class="${pillClasses}"
+                    >
+                        <span>${cat.icon}</span>
+                        <span class="${full ? 'line-through' : ''}">${escapeHtml(cat.name)}</span>
+                        <span class="${badgeClasses}">${count}/${cat.max}</span>
+                    </button>
+                `;
+            }).join('');
+
+            const currentCat = getCategoryById(selectedCategoryId);
+            if (currentCat) {
+                elItemName.placeholder = currentCat.placeholder;
+            }
+        }
+
+        function renderItemSelect(preserveSelection = false) {
+            const currentCat = getCategoryById(selectedCategoryId);
+            if (!currentCat) return;
+
+            const prevValue = preserveSelection ? elItemSelect.value : '';
+            const allFull = CATEGORIES.every(cat => isCategoryFull(cat.id));
+            const currentFull = isCategoryFull(selectedCategoryId);
+
+            const optionsHtml = [
+                `<option value="">-- 請選擇${escapeHtml(currentCat.name)}品項 --</option>`,
+                ...currentCat.presets.map(preset => {
+                    const claimed = claims.find(c => normalizeText(c.itemName) === normalizeText(preset));
+                    if (claimed) {
+                        return `<option value="${escapeHtml(preset)}" disabled>${escapeHtml(preset)}（已由 ${escapeHtml(claimed.claimer)} 認領）</option>`;
+                    }
+                    return `<option value="${escapeHtml(preset)}">${escapeHtml(preset)}</option>`;
+                }),
+                `<option value="__OTHER__">✏️ 其他（自行填寫）</option>`
+            ].join('');
+
+            elItemSelect.innerHTML = optionsHtml;
+            elItemSelect.disabled = isInitialLoading || allFull || currentFull;
+
+            if (prevValue) {
+                const matchOpt = Array.from(elItemSelect.options).find(opt => opt.value === prevValue && !opt.disabled);
+                elItemSelect.value = matchOpt ? prevValue : '';
+            } else {
+                elItemSelect.value = '';
+            }
+
+            syncCustomInputVisibility();
+        }
+
+        function syncCustomInputVisibility() {
+            const isOther = elItemSelect.value === '__OTHER__';
+            elCustomItemWrapper.classList.toggle('hidden', !isOther);
+        }
+
+        function getCurrentItemName() {
+            if (elItemSelect.value === '__OTHER__') {
+                return elItemName.value.trim();
+            }
+            return elItemSelect.value.trim();
+        }
+
+        function updateDuplicateUI() {
+            if (isInitialLoading) {
+                elDuplicateWarning.classList.add('hidden');
+                elSubmitBtn.disabled = true;
+                elSubmitBtn.innerHTML = '<span>讀取雲端清單中...</span>';
+                return;
+            }
+
+            if (isSubmitting) {
+                elSubmitBtn.disabled = true;
+                elSubmitBtn.innerHTML = '<span>傳送同步中...</span>';
+                return;
+            }
+
+            elSubmitBtn.innerHTML = '<span>確認認領</span>';
+
+            const allFull = CATEGORIES.every(cat => isCategoryFull(cat.id));
+            const currentFull = isCategoryFull(selectedCategoryId);
+
+            if (allFull) {
+                elDuplicateWarning.className = 'mt-2.5 p-3.5 rounded-xl text-sm font-medium bg-stone-100 text-textMuted border border-stone-200';
+                elDuplicateWarning.innerHTML = '🎉 所有分類名額皆已認領完畢！';
+                elDuplicateWarning.classList.remove('hidden');
+                elSubmitBtn.disabled = true;
+                return;
+            }
+
+            const isOther = elItemSelect.value === '__OTHER__';
+            const targetValue = getCurrentItemName();
+            const result = checkDuplicate(targetValue);
+
+            if (result.status === 'exact') {
+                const match = result.matches[0];
+                elDuplicateWarning.className = 'mt-2.5 p-3.5 rounded-xl text-sm font-medium bg-red-50 text-red-700 border border-red-200';
+                elDuplicateWarning.innerHTML = `
+                    <div class="flex items-start gap-2">
+                        <span class="shrink-0">🚫</span>
+                        <div>
+                            <div class="font-bold">這項食材已經有人認領囉！</div>
+                            <div class="text-xs text-red-600/90 mt-0.5">
+                                「${escapeHtml(match.itemName)}」已由 <strong>${escapeHtml(match.claimer)}</strong> 認領，請換一樣食材。
+                            </div>
+                        </div>
+                    </div>
+                `;
+                elDuplicateWarning.classList.remove('hidden');
+                elSubmitBtn.disabled = true;
+                return;
+            }
+
+            if (isOther && result.status === 'similar') {
+                const similarText = result.matches
+                    .map(m => `「${escapeHtml(m.itemName)}」（${escapeHtml(m.claimer)}）`)
+                    .join('、');
+
+                elDuplicateWarning.className = 'mt-2.5 p-3.5 rounded-xl text-sm bg-amber-50 text-amber-900 border border-amber-200';
+                elDuplicateWarning.innerHTML = `
+                    <div class="flex items-start gap-2">
+                        <span class="shrink-0">⚠️</span>
+                        <div class="flex-1">
+                            <div class="font-bold">偵測到相似食材，確認不撞菜嗎？</div>
+                            <div class="text-xs text-amber-800/90 mt-1 leading-relaxed">
+                                目前清單已有：${similarText}
+                            </div>
+                            <div class="flex gap-2 mt-2.5">
+                                <button
+                                    type="button"
+                                    id="btn-edit-item"
+                                    class="px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-900 text-xs font-semibold hover:bg-amber-100/60 transition-colors"
+                                >
+                                    修改食材
+                                </button>
+                                <button
+                                    type="button"
+                                    id="btn-force-submit"
+                                    class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold transition-colors"
+                                >
+                                    仍要送出
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                elDuplicateWarning.classList.remove('hidden');
+                elSubmitBtn.disabled = currentFull;
+                return;
+            }
+
+            elDuplicateWarning.classList.add('hidden');
+            elDuplicateWarning.innerHTML = '';
+            elSubmitBtn.disabled = currentFull;
+        }
+
+        function renderClaimedList() {
+            if (isInitialLoading) {
+                elClaimedListContainer.innerHTML = `
+                    <div class="bg-white rounded-2xl shadow-sm border border-orange-100/80 p-8 text-center space-y-2">
+                        <div class="inline-block w-7 h-7 border-3 border-orange-200 border-t-primary rounded-full animate-spin"></div>
+                        <p class="text-sm text-textMuted font-medium">正在載入最新雲端認領清單...</p>
+                    </div>
+                `;
+                return;
+            }
+
+            elClaimedListContainer.innerHTML = CATEGORIES.map(cat => {
+                const catItems = claims.filter(item => item.categoryId === cat.id);
+                const full = catItems.length >= cat.max;
+
+                const itemsHtml = catItems.length > 0
+                    ? `<ul class="divide-y divide-stone-100">
+                        ${catItems.map(item => `
+                            <li class="py-3 flex items-center justify-between gap-3">
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="font-semibold text-textDark text-base break-words">${escapeHtml(item.itemName)}</span>
+                                        ${item.quantity ? `<span class="inline-block text-xs px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-semibold">${escapeHtml(item.quantity)}</span>` : ''}
+                                        ${item.note ? `<span class="inline-block text-xs px-2 py-0.5 rounded-full bg-orange-50 text-primary border border-orange-100 font-medium">${escapeHtml(item.note)}</span>` : ''}
+                                    </div>
+                                    <div class="text-xs text-textMuted mt-1 flex items-center gap-1">
+                                        <span>👤</span>
+                                        <span>${escapeHtml(item.claimer)}</span>
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    onclick="window.requestDeleteItem('${escapeHtml(item.id)}')"
+                                    class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium text-stone-500 hover:text-red-600 hover:bg-red-50 border border-stone-200 hover:border-red-200 transition-colors"
+                                >
+                                    取消
+                                </button>
+                            </li>
+                        `).join('')}
+                    </ul>`
+                    : `<div class="py-4 text-center text-xs text-stone-400">
+                        目前還沒有人認領這個分類，快來搶頭香！
+                    </div>`;
+
+                return `
+                    <div class="bg-white rounded-2xl shadow-sm border border-orange-100/80 overflow-hidden">
+                        <div class="px-4 py-3 bg-stone-50/80 border-b border-stone-100 flex items-center justify-between">
+                            <div class="flex items-center gap-2 font-bold text-textDark">
+                                <span>${cat.icon}</span>
+                                <span>${cat.name}</span>
+                            </div>
+                            <span class="text-xs font-semibold px-2.5 py-1 rounded-full ${cat.max === 0 && catItems.length === 0 ? 'bg-stone-200/80 text-stone-500' : full ? 'bg-emerald-100 text-emerald-700' : 'bg-orange-100/80 text-primary'}">
+                                ${cat.max === 0 && catItems.length === 0 ? '暫不開放 (0/0)' : full ? `已額滿 (${catItems.length}/${cat.max})` : `已認領 ${catItems.length} / ${cat.max}`}
+                            </span>
+                        </div>
+                        <div class="px-4">
+                            ${itemsHtml}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderAll(preserveSelection = false) {
+            renderHeaderStats();
+            renderCategoryPills();
+            renderItemSelect(preserveSelection);
+            renderClaimedList();
+            updateDuplicateUI();
+            updateSyncStatusUI();
+        }
+
+        // ==========================================
+        // 6. 核心操作邏輯：雲端送出認領與取消認領
+        // ==========================================
+        async function submitClaim(forceSimilar = false) {
+            if (isSubmitting || isInitialLoading) return;
+
+            const claimer = elClaimerName.value.trim();
+            const selectVal = elItemSelect.value;
+            const itemName = getCurrentItemName();
+            const quantity = elItemQuantity.value;
+            const note = elItemNote.value.trim();
+
+            if (!claimer) {
+                showToast('請輸入認領人姓名', '⚠️');
+                elClaimerName.focus();
+                return;
+            }
+
+            if (isCategoryFull(selectedCategoryId)) {
+                showToast('這個分類已經額滿囉，請改選其他分類', '⚠️');
+                renderCategoryPills();
+                renderItemSelect(false);
+                return;
+            }
+
+            if (!selectVal) {
+                showToast('請從選單選擇預計攜帶的食材', '⚠️');
+                elItemSelect.focus();
+                return;
+            }
+
+            if (selectVal === '__OTHER__' && !itemName) {
+                showToast('請輸入自訂的食材名稱', '⚠️');
+                elItemName.focus();
+                return;
+            }
+
+            const dupCheck = checkDuplicate(itemName);
+            if (dupCheck.status === 'exact') {
+                updateDuplicateUI();
+                showToast('這項食材已經重複了，請更換其他食材', '🚫');
+                if (selectVal === '__OTHER__') elItemName.focus();
+                return;
+            }
+
+            if (selectVal === '__OTHER__' && dupCheck.status === 'similar' && !forceSimilar) {
+                updateDuplicateUI();
+                showToast('偵測到相似食材，請先確認是否仍要送出', '⚠️');
+                return;
+            }
+
+            isSubmitting = true;
+            updateDuplicateUI();
+
+            try {
+                const res = await apiPost({
+                    action: 'addClaim',
+                    categoryId: selectedCategoryId,
+                    itemName,
+                    quantity,
+                    claimer,
+                    note
+                });
+
+                if (res && res.data) {
+                    applyCloudState(res.data);
+                }
+
+                if (res && res.ok) {
+                    // 送出成功，清空表單欄位
+                    elClaimerName.value = '';
+                    elItemSelect.value = '';
+                    elItemName.value = '';
+                    elItemQuantity.value = '1 份';
+                    elItemNote.value = '';
+                    isSubmitting = false;
+                    renderAll(false);
+                    showToast(`已成功認領「${itemName}（${quantity}）」！`, '🍲');
+                } else {
+                    isSubmitting = false;
+                    renderAll(true);
+                    showToast((res && res.message) || '送出失敗，請再試一次', '🚫');
+                }
+            } catch (err) {
+                console.error('送出認領失敗:', err);
+                isSubmitting = false;
+                updateDuplicateUI();
+                showToast('網路連線失敗，請稍後再試', '⚠️');
+            }
+        }
+
+        // ==========================================
+        // 7. 事件監聽與初始化
+        // ==========================================
+        elClaimForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            submitClaim(false);
+        });
+
+        elBtnSyncNow.addEventListener('click', () => {
+            syncFromCloud({ silent: false, showSuccessToast: true });
+        });
+
+        // 隱藏後台入口：快速連續點擊標題的「🍲」3 下開啟後台
+        document.getElementById('secret-admin-trigger').addEventListener('click', () => {
+            secretTapCount += 1;
+            clearTimeout(secretTapTimer);
+            if (secretTapCount >= 3) {
+                secretTapCount = 0;
+                openAdminModal();
+            } else {
+                secretTapTimer = setTimeout(() => {
+                    secretTapCount = 0;
+                }, 1500);
+            }
+        });
+
+        // 分類 Pill 點擊 (事件委派)
+        elCategoryPills.addEventListener('click', (e) => {
+            const btn = e.target.closest('.category-pill');
+            if (!btn || btn.disabled) return;
+            const catId = btn.getAttribute('data-cat-id');
+            if (catId && !isCategoryFull(catId)) {
+                selectedCategoryId = catId;
+                elItemName.value = '';
+                renderCategoryPills();
+                renderItemSelect(false);
+                updateDuplicateUI();
+            }
+        });
+
+        // 食材下拉選單切換
+        elItemSelect.addEventListener('change', () => {
+            syncCustomInputVisibility();
+            if (elItemSelect.value === '__OTHER__') {
+                elItemName.focus();
+            } else {
+                elItemName.value = '';
+            }
+            updateDuplicateUI();
+        });
+
+        // 相似食材警告區按鈕 (事件委派)
+        elDuplicateWarning.addEventListener('click', (e) => {
+            if (e.target.id === 'btn-edit-item') {
+                elItemName.focus();
+                elItemName.select();
+            } else if (e.target.id === 'btn-force-submit') {
+                submitClaim(true);
+            }
+        });
+
+        elItemName.addEventListener('input', () => {
+            updateDuplicateUI();
+        });
+
+        // 刪除單筆項目（交由雲端伺服器驗證原認領人姓名或主辦人密碼）
+        window.requestDeleteItem = function(id) {
+            const target = claims.find(item => item.id === id);
+            if (!target) return;
+
+            openConfirmModal({
+                title: '確認取消認領？',
+                message: `即將取消「${target.itemName}」。為防止誤刪別人認領的食材，請輸入原本填寫的認領人姓名以確認取消（須與原填寫名稱完全一致）：`,
+                confirmText: '確認取消',
+                confirmBtnClass: 'bg-red-500 hover:bg-red-600',
+                verify: {
+                    placeholder: '請輸入原認領人姓名'
+                },
+                onConfirm: async (enteredName, helpers) => {
+                    helpers.setLoading(true, '驗證中...');
+                    try {
+                        const res = await apiPost({
+                            action: 'deleteClaim',
+                            id: target.id,
+                            verifyText: enteredName
+                        });
+
+                        if (res && res.data) {
+                            applyCloudState(res.data);
+                        }
+
+                        if (res && res.ok) {
+                            helpers.setLoading(false);
+                            closeConfirmModal();
+                            renderAll(true);
+                            showToast(`已取消「${target.itemName}」`, '🗑️');
+                        } else if (res && res.code === 'VERIFY_FAILED') {
+                            helpers.setLoading(false);
+                            helpers.showError(res.message || '輸入的姓名與原認領人不一致，無法取消');
+                        } else {
+                            helpers.setLoading(false);
+                            closeConfirmModal();
+                            renderAll(true);
+                            showToast((res && res.message) || '取消失敗，請稍後再試', '⚠️');
+                        }
+                    } catch (err) {
+                        console.error('取消認領失敗:', err);
+                        helpers.setLoading(false);
+                        helpers.showError('網路連線失敗，請稍後再試');
+                    }
+                }
+            });
+        };
+
+        // Modal 按鈕與背景點擊關閉
+        elModalCancelBtn.addEventListener('click', closeConfirmModal);
+        elModalConfirmBtn.addEventListener('click', async () => {
+            if (modalBusy) return;
+
+            let verifyValue = '';
+            if (modalVerifyConfig) {
+                verifyValue = elModalVerifyInput.value.trim();
+                if (!verifyValue) {
+                    elModalVerifyError.textContent = '請先輸入原認領人姓名';
+                    elModalVerifyError.classList.remove('hidden');
+                    elModalVerifyInput.focus();
+                    return;
+                }
+            }
+
+            if (typeof modalConfirmCallback === 'function') {
+                await modalConfirmCallback(verifyValue, {
+                    setLoading: setModalLoading,
+                    showError: (msg) => {
+                        elModalVerifyError.textContent = msg;
+                        elModalVerifyError.classList.remove('hidden');
+                        elModalVerifyInput.focus();
+                        elModalVerifyInput.select();
+                    }
+                });
+            }
+        });
+        elModalVerifyInput.addEventListener('input', () => {
+            elModalVerifyError.classList.add('hidden');
+        });
+        elModalVerifyInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                elModalConfirmBtn.click();
+            }
+        });
+        elModal.addEventListener('click', (e) => {
+            if (e.target === elModal && !modalBusy) closeConfirmModal();
+        });
+
+        // ==========================================
+        // 8. 主辦人後台：依人數自動配額、名額微調與菜單管理
+        // ==========================================
+        function openAdminModal() {
+            draftQuotas = {};
+            draftPresets = {};
+            let currentTotal = 0;
+            CATEGORIES.forEach(cat => {
+                draftQuotas[cat.id] = cat.max;
+                draftPresets[cat.id] = [...cat.presets];
+                currentTotal += cat.max;
+            });
+
+            adminActiveTab = 'quotas';
+            adminMenuCatId = CATEGORIES[0].id;
+            elAdminHeadcountInput.value = Math.max(1, currentTotal);
+            elAdminPinInput.value = '';
+            elAdminPinError.classList.add('hidden');
+            elAdminNewPinInput.value = '';
+            elAdminNewPresetInput.value = '';
+
+            if (adminUnlocked && verifiedAdminPin) {
+                showAdminPanelView();
+            } else {
+                elAdminLockView.classList.remove('hidden');
+                elAdminPanelView.classList.add('hidden');
+                elAdminPanelFooter.classList.add('hidden');
+            }
+
+            elAdminModal.classList.remove('hidden');
+            elAdminModal.classList.add('flex');
+
+            if (!adminUnlocked) {
+                setTimeout(() => elAdminPinInput.focus(), 50);
+            }
+        }
+
+        function closeAdminModal() {
+            elAdminModal.classList.add('hidden');
+            elAdminModal.classList.remove('flex');
+        }
+
+        function showAdminPanelView() {
+            elAdminLockView.classList.add('hidden');
+            elAdminPanelView.classList.remove('hidden');
+            elAdminPanelFooter.classList.remove('hidden');
+            switchAdminTab(adminActiveTab);
+            renderAdminQuotaRows();
+            renderAdminMenuManager();
+        }
+
+        function switchAdminTab(tabName) {
+            adminActiveTab = tabName;
+            const isQuotas = tabName === 'quotas';
+
+            elAdminTabQuotas.classList.toggle('hidden', !isQuotas);
+            elAdminTabMenu.classList.toggle('hidden', isQuotas);
+            elBtnResetDefaultQuotas.classList.toggle('hidden', !isQuotas);
+
+            elAdminTabBtnQuotas.className = isQuotas
+                ? 'admin-tab-btn py-2 px-3 rounded-lg text-xs font-bold transition-all bg-white text-primary shadow-sm'
+                : 'admin-tab-btn py-2 px-3 rounded-lg text-xs font-bold transition-all text-textMuted hover:text-textDark';
+            elAdminTabBtnMenu.className = !isQuotas
+                ? 'admin-tab-btn py-2 px-3 rounded-lg text-xs font-bold transition-all bg-white text-primary shadow-sm'
+                : 'admin-tab-btn py-2 px-3 rounded-lg text-xs font-bold transition-all text-textMuted hover:text-textDark';
+        }
+
+        function renderAdminMenuManager() {
+            elAdminMenuCatPills.innerHTML = CATEGORIES.map(cat => {
+                const active = cat.id === adminMenuCatId;
+                const count = (draftPresets[cat.id] || []).length;
+                return `
+                    <button
+                        type="button"
+                        data-admin-menu-cat="${cat.id}"
+                        class="px-2.5 py-1.5 rounded-xl text-xs font-medium border transition-all flex items-center gap-1 ${
+                            active
+                                ? 'bg-primary text-white border-primary shadow-sm'
+                                : 'bg-white text-textDark border-stone-200 hover:border-primary/40'
+                        }"
+                    >
+                        <span>${cat.icon}</span>
+                        <span>${escapeHtml(cat.name)}</span>
+                        <span class="text-[10px] px-1.5 py-0.2 rounded-full ${active ? 'bg-white/20 text-white' : 'bg-stone-100 text-textMuted'}">${count}</span>
+                    </button>
+                `;
+            }).join('');
+
+            const currentCat = getCategoryById(adminMenuCatId);
+            if (currentCat) {
+                elAdminNewPresetInput.placeholder = `新增${currentCat.name}，${currentCat.placeholder}`;
+            }
+
+            const items = draftPresets[adminMenuCatId] || [];
+            elAdminPresetCount.textContent = items.length;
+
+            if (items.length === 0) {
+                elAdminPresetList.innerHTML = `
+                    <div class="w-full py-4 text-center text-xs text-stone-400">
+                        此分類目前沒有預設選項（前台仍可使用「其他」自行填寫）
+                    </div>
+                `;
+                return;
+            }
+
+            elAdminPresetList.innerHTML = items.map((item, idx) => `
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-stone-200 text-xs font-medium text-textDark shadow-2xs">
+                    <span>${escapeHtml(item)}</span>
+                    <button
+                        type="button"
+                        data-delete-preset-idx="${idx}"
+                        class="w-4 h-4 rounded-full bg-stone-100 hover:bg-red-100 text-stone-400 hover:text-red-600 flex items-center justify-center transition-colors text-[10px]"
+                        aria-label="刪除 ${escapeHtml(item)}"
+                    >✕</button>
+                </span>
+            `).join('');
+        }
+
+        function addAdminPresetItem() {
+            const val = elAdminNewPresetInput.value.trim();
+            if (!val) {
+                showToast('請輸入要新增的食材名稱', '⚠️');
+                elAdminNewPresetInput.focus();
+                return;
+            }
+
+            const currentList = draftPresets[adminMenuCatId] || [];
+            const exists = currentList.some(item => normalizeText(item) === normalizeText(val));
+            if (exists) {
+                showToast('這個品項已經在清單裡囉', '⚠️');
+                elAdminNewPresetInput.focus();
+                elAdminNewPresetInput.select();
+                return;
+            }
+
+            draftPresets[adminMenuCatId] = [...currentList, val];
+            elAdminNewPresetInput.value = '';
+            renderAdminMenuManager();
+            showToast(`已加入「${val}」，記得按「儲存套用」`, '➕');
+            elAdminNewPresetInput.focus();
+        }
+
+        function autoCalculateQuotas(headcount) {
+            const target = Math.floor(Number(headcount));
+            if (!Number.isFinite(target) || target < 1 || target > 100) {
+                showToast('請輸入 1 ～ 100 之間的有效人數', '⚠️');
+                return;
+            }
+
+            const totalClaimed = claims.length;
+            if (target < totalClaimed) {
+                showToast(`總份數不能少於目前已認領的 ${totalClaimed} 份`, '⚠️');
+                elAdminHeadcountInput.value = totalClaimed;
+                return;
+            }
+
+            const minWithOnes = CATEGORIES.reduce((sum, cat) => sum + Math.max(1, getCategoryCount(cat.id)), 0);
+            const useOneFloor = target >= minWithOnes;
+
+            const ideal = {};
+            const minBound = {};
+            const nextDraft = {};
+            let allocated = 0;
+
+            CATEGORIES.forEach(cat => {
+                const claimedCount = getCategoryCount(cat.id);
+                const weight = CATEGORY_WEIGHTS[cat.id] || (1 / CATEGORIES.length);
+                ideal[cat.id] = target * weight;
+                minBound[cat.id] = useOneFloor ? Math.max(1, claimedCount) : claimedCount;
+                nextDraft[cat.id] = Math.max(minBound[cat.id], Math.floor(ideal[cat.id]));
+                allocated += nextDraft[cat.id];
+            });
+
+            while (allocated < target) {
+                let bestCatId = null;
+                let maxGap = -Infinity;
+                CATEGORIES.forEach(cat => {
+                    const gap = ideal[cat.id] - nextDraft[cat.id];
+                    if (gap > maxGap) {
+                        maxGap = gap;
+                        bestCatId = cat.id;
+                    }
+                });
+                if (!bestCatId) break;
+                nextDraft[bestCatId] += 1;
+                allocated += 1;
+            }
+
+            while (allocated > target) {
+                let bestCatId = null;
+                let maxExcess = -Infinity;
+                CATEGORIES.forEach(cat => {
+                    const claimedCount = getCategoryCount(cat.id);
+                    if (nextDraft[cat.id] > claimedCount) {
+                        const excess = nextDraft[cat.id] - ideal[cat.id];
+                        if (excess > maxExcess) {
+                            maxExcess = excess;
+                            bestCatId = cat.id;
+                        }
+                    }
+                });
+                if (!bestCatId) break;
+                nextDraft[bestCatId] -= 1;
+                allocated -= 1;
+            }
+
+            draftQuotas = nextDraft;
+            renderAdminQuotaRows();
+            showToast(`已依 ${target} 人自動分配建議份數！`, '✨');
+        }
+
+        function renderAdminQuotaRows() {
+            let total = 0;
+            elAdminQuotaList.innerHTML = CATEGORIES.map(cat => {
+                const claimedCount = getCategoryCount(cat.id);
+                const val = typeof draftQuotas[cat.id] === 'number' ? draftQuotas[cat.id] : cat.max;
+                total += val;
+                const canDecrease = val > claimedCount;
+
+                return `
+                    <div class="px-3.5 py-3 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="text-sm font-bold text-textDark flex items-center gap-1.5">
+                                <span>${cat.icon}</span>
+                                <span>${escapeHtml(cat.name)}</span>
+                            </div>
+                            <div class="text-[11px] text-textMuted mt-0.5">
+                                目前已認領 ${claimedCount} 份
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button
+                                type="button"
+                                data-quota-action="dec"
+                                data-cat-id="${cat.id}"
+                                ${canDecrease ? '' : 'disabled'}
+                                class="w-8 h-8 rounded-lg border border-stone-200 bg-stone-50 hover:bg-stone-100 disabled:opacity-35 disabled:cursor-not-allowed text-textDark font-bold flex items-center justify-center transition-colors"
+                                aria-label="減少 ${escapeHtml(cat.name)} 份數"
+                            >−</button>
+                            <span class="w-7 text-center font-bold text-base text-textDark tabular-nums">${val}</span>
+                            <button
+                                type="button"
+                                data-quota-action="inc"
+                                data-cat-id="${cat.id}"
+                                class="w-8 h-8 rounded-lg border border-orange-200 bg-orange-50 hover:bg-orange-100 text-primary font-bold flex items-center justify-center transition-colors"
+                                aria-label="增加 ${escapeHtml(cat.name)} 份數"
+                            >＋</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            elAdminDraftTotal.textContent = total;
+        }
+
+        // 後台按鈕事件綁定
+        document.getElementById('admin-close-btn').addEventListener('click', closeAdminModal);
+        document.getElementById('admin-cancel-btn').addEventListener('click', closeAdminModal);
+        elAdminModal.addEventListener('click', (e) => {
+            if (e.target === elAdminModal) closeAdminModal();
+        });
+
+        // 後台密碼雲端驗證
+        elAdminPinForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const pin = elAdminPinInput.value.trim();
+            if (!pin) {
+                elAdminPinError.textContent = '請輸入主辦人密碼';
+                elAdminPinError.classList.remove('hidden');
+                elAdminPinInput.focus();
+                return;
+            }
+
+            elAdminPinSubmitBtn.disabled = true;
+            elAdminPinSubmitBtn.textContent = '雲端驗證中...';
+            elAdminPinError.classList.add('hidden');
+
+            try {
+                const res = await apiPost({ action: 'verifyPin', pin });
+                if (res && res.ok) {
+                    verifiedAdminPin = pin;
+                    adminUnlocked = true;
+                    showAdminPanelView();
+                } else {
+                    elAdminPinError.textContent = (res && res.message) || '密碼錯誤，請再試一次';
+                    elAdminPinError.classList.remove('hidden');
+                    elAdminPinInput.focus();
+                    elAdminPinInput.select();
+                }
+            } catch (err) {
+                console.error('驗證密碼失敗:', err);
+                elAdminPinError.textContent = '連線驗證失敗，請稍後再試';
+                elAdminPinError.classList.remove('hidden');
+            } finally {
+                elAdminPinSubmitBtn.disabled = false;
+                elAdminPinSubmitBtn.textContent = '解鎖進入後台';
+            }
+        });
+
+        document.getElementById('btn-auto-allocate').addEventListener('click', () => {
+            autoCalculateQuotas(elAdminHeadcountInput.value);
+        });
+
+        document.getElementById('btn-add-preset').addEventListener('click', addAdminPresetItem);
+        elAdminNewPresetInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                addAdminPresetItem();
+            }
+        });
+
+        document.getElementById('btn-reset-cat-presets').addEventListener('click', () => {
+            const cat = getCategoryById(adminMenuCatId);
+            if (!cat) return;
+            draftPresets[adminMenuCatId] = [...(DEFAULT_PRESETS[adminMenuCatId] || [])];
+            renderAdminMenuManager();
+            showToast(`已恢復「${cat.name}」的預設菜單，請按「儲存套用」`, '🔄');
+        });
+
+        elAdminPanelView.addEventListener('click', (e) => {
+            const tabBtn = e.target.closest('.admin-tab-btn');
+            if (tabBtn) {
+                const tabName = tabBtn.getAttribute('data-admin-tab');
+                if (tabName) switchAdminTab(tabName);
+                return;
+            }
+
+            const menuCatBtn = e.target.closest('[data-admin-menu-cat]');
+            if (menuCatBtn) {
+                adminMenuCatId = menuCatBtn.getAttribute('data-admin-menu-cat');
+                elAdminNewPresetInput.value = '';
+                renderAdminMenuManager();
+                return;
+            }
+
+            const delPresetBtn = e.target.closest('[data-delete-preset-idx]');
+            if (delPresetBtn) {
+                const idx = Number(delPresetBtn.getAttribute('data-delete-preset-idx'));
+                const list = draftPresets[adminMenuCatId] || [];
+                if (idx >= 0 && idx < list.length) {
+                    const removed = list[idx];
+                    draftPresets[adminMenuCatId] = list.filter((_, i) => i !== idx);
+                    renderAdminMenuManager();
+                    showToast(`已移除「${removed}」`, '🗑️');
+                }
+                return;
+            }
+
+            const quickBtn = e.target.closest('.quick-headcount-btn');
+            if (quickBtn) {
+                const count = Number(quickBtn.getAttribute('data-quick-headcount'));
+                elAdminHeadcountInput.value = count;
+                autoCalculateQuotas(count);
+                return;
+            }
+
+            const quotaBtn = e.target.closest('[data-quota-action]');
+            if (quotaBtn && !quotaBtn.disabled) {
+                const catId = quotaBtn.getAttribute('data-cat-id');
+                const action = quotaBtn.getAttribute('data-quota-action');
+                const claimedCount = getCategoryCount(catId);
+                if (action === 'inc') {
+                    draftQuotas[catId] = Math.min(50, (draftQuotas[catId] || 0) + 1);
+                } else if (action === 'dec') {
+                    draftQuotas[catId] = Math.max(claimedCount, (draftQuotas[catId] || 0) - 1);
+                }
+                renderAdminQuotaRows();
+                const newTotal = Object.values(draftQuotas).reduce((s, n) => s + n, 0);
+                elAdminHeadcountInput.value = newTotal;
+            }
+        });
+
+        // 恢復預設名額
+        elBtnResetDefaultQuotas.addEventListener('click', () => {
+            CATEGORIES.forEach(cat => {
+                draftQuotas[cat.id] = Math.max(DEFAULT_QUOTAS[cat.id], getCategoryCount(cat.id));
+            });
+            const total = Object.values(draftQuotas).reduce((s, n) => s + n, 0);
+            elAdminHeadcountInput.value = total;
+            renderAdminQuotaRows();
+            showToast('已恢復預設名額，請按「儲存套用」生效', '🔄');
+        });
+
+        // 儲存並同步新名額與菜單品項到雲端
+        elBtnSaveQuotas.addEventListener('click', async () => {
+            elBtnSaveQuotas.disabled = true;
+            elBtnSaveQuotas.textContent = '同步儲存中...';
+
+            try {
+                const res = await apiPost({
+                    action: 'saveSettings',
+                    pin: verifiedAdminPin,
+                    quotas: draftQuotas,
+                    presets: draftPresets
+                });
+
+                if (res && res.ok) {
+                    if (res.data) applyCloudState(res.data);
+                    renderAll(true);
+                    closeAdminModal();
+                    showToast('已同步儲存名額與菜單設定！', '✅');
+                } else {
+                    if (res && res.code === 'WRONG_PIN') {
+                        adminUnlocked = false;
+                        verifiedAdminPin = '';
+                    }
+                    showToast((res && res.message) || '儲存設定失敗', '⚠️');
+                }
+            } catch (err) {
+                console.error('儲存設定失敗:', err);
+                showToast('網路連線失敗，請稍後再試', '⚠️');
+            } finally {
+                elBtnSaveQuotas.disabled = false;
+                elBtnSaveQuotas.textContent = '儲存套用';
+            }
+        });
+
+        // 更新雲端後台密碼
+        elBtnUpdatePin.addEventListener('click', async () => {
+            const nextPin = elAdminNewPinInput.value.trim();
+            if (nextPin.length < 4) {
+                showToast('新密碼請至少輸入 4 個字元', '⚠️');
+                elAdminNewPinInput.focus();
+                return;
+            }
+
+            elBtnUpdatePin.disabled = true;
+            elBtnUpdatePin.textContent = '更新中...';
+
+            try {
+                const res = await apiPost({
+                    action: 'updatePin',
+                    pin: verifiedAdminPin,
+                    newPin: nextPin
+                });
+                if (res && res.ok) {
+                    verifiedAdminPin = nextPin;
+                    elAdminNewPinInput.value = '';
+                    showToast('雲端主辦人密碼已更新！', '🔐');
+                } else {
+                    showToast((res && res.message) || '更新密碼失敗', '⚠️');
+                }
+            } catch (err) {
+                console.error('更新密碼失敗:', err);
+                showToast('網路連線失敗，請稍後再試', '⚠️');
+            } finally {
+                elBtnUpdatePin.disabled = false;
+                elBtnUpdatePin.textContent = '更新密碼';
+            }
+        });
+
+        // 後台清空所有雲端認領清單
+        document.getElementById('btn-admin-clear-all').addEventListener('click', () => {
+            if (claims.length === 0) {
+                showToast('目前清單已經是空的囉', 'ℹ️');
+                return;
+            }
+
+            openConfirmModal({
+                title: '清空所有雲端清單？',
+                message: '這將會刪除 Google 試算表中「所有」已認領的食材紀錄，且無法復原。確定要清空嗎？',
+                confirmText: '確定清空',
+                confirmBtnClass: 'bg-red-500 hover:bg-red-600',
+                onConfirm: async (_, helpers) => {
+                    helpers.setLoading(true, '清空中...');
+                    try {
+                        const res = await apiPost({
+                            action: 'clearAll',
+                            pin: verifiedAdminPin
+                        });
+                        if (res && res.ok) {
+                            if (res.data) applyCloudState(res.data);
+                            renderAdminQuotaRows();
+                            selectedCategoryId = getFirstAvailableCategoryId();
+                            renderAll(false);
+                            helpers.setLoading(false);
+                            closeConfirmModal();
+                            showToast('已清空所有雲端清單', '🧹');
+                        } else {
+                            helpers.setLoading(false);
+                            closeConfirmModal();
+                            showToast((res && res.message) || '清空失敗', '⚠️');
+                        }
+                    } catch (err) {
+                        console.error('清空失敗:', err);
+                        helpers.setLoading(false);
+                        closeConfirmModal();
+                        showToast('網路連線失敗，請稍後再試', '⚠️');
+                    }
+                }
+            });
+        });
+
+        // 啟動應用程式與自動同步排程
+        function init() {
+            renderAll(false);
+            syncFromCloud({ silent: false, showSuccessToast: false });
+
+            // 每 30 秒自動背景更新（僅在頁面可見時）
+            autoSyncTimer = setInterval(() => {
+                if (!document.hidden) {
+                    syncFromCloud({ silent: true, showSuccessToast: false });
+                }
+            }, AUTO_SYNC_INTERVAL_MS);
+
+            // 使用者切換回分頁時，若距離上次同步超過 15 秒則自動更新一次
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden && lastSyncTime && (Date.now() - lastSyncTime.getTime() > 15000)) {
+                    syncFromCloud({ silent: true, showSuccessToast: false });
+                }
+            });
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+    </script>
+</body>
+</html>
